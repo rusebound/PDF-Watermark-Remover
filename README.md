@@ -1,7 +1,7 @@
 <!-- TARAYICIDA_CEVRIMDISI_SURUM -->
-**[KURULUMSUZ WEB UYGULAMASINI AÃ‡](https://rusebound.github.io/PDF-Watermark-Remover/)** â€” DosyanÄ±zÄ± sunucuya yÃ¼klemeden tarayÄ±cÄ±nÄ±zda kullanÄ±n. YÃ¶netici yetkisi veya EXE kurulumu gerekmez; kurumunuzun tarayÄ±cÄ± ve aÄŸ politikalarÄ± yine de geÃ§erlidir.
+**[Kurulumsuz filigran inceleme aracını aç](https://rusebound.github.io/PDF-Watermark-Remover/)** — PDF'deki büyük, yatık veya tekrar eden metin tabanlı filigran adaylarını yerel olarak inceleyin ve CSV raporu alın.
 
-**Ã–nemli:** Web sÃ¼rÃ¼mÃ¼nÃ¼n Ã¶zellikleri Windows masaÃ¼stÃ¼ motoruyla birebir aynÄ± deÄŸildir. [Gizlilik ve teknik sÄ±nÄ±rlar](docs/GIZLILIK_VE_SINIRLAR.md) Â· [Denetlenebilir web kaynak kodu](web-src/).
+**Önemli:** Web sürümü filigran kaldırmaz ve PDF'yi değiştirmez. Görsel/taranmış filigranları algılamaz. Windows portable paketi ayrı bir önizlemedir. [Gizlilik ve teknik sınırlar](docs/GIZLILIK_VE_SINIRLAR.md) · [Web kaynak kodu](web-src/).
 <!-- /TARAYICIDA_CEVRIMDISI_SURUM -->
 
 # PDF Filigran Temizleme — FiligranTemizleyici V2
