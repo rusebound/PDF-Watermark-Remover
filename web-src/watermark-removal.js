@@ -1,11 +1,19 @@
 import { PDFDocument, PDFName, PDFDict, PDFArray, PDFRef, PDFRawStream } from "pdf-lib";
+import {isIsolatedTextWatermark} from "./isolated-watermark.js";
 const name=s=>PDFName.of(s);
 const subtype=d=>d?.get(name("Subtype"))?.toString();
 function assertSafe(doc){
  if(doc.isEncrypted)throw new Error("Şifreli PDF düzenlenmez.");
- for(const [,obj] of doc.context.enumerateIndirectObjects()){
-  if(obj instanceof PDFDict&&(obj.get(name("Type"))?.toString()==="/Sig"||obj.get(name("FT"))?.toString()==="/Sig"||obj.has(name("ByteRange"))||obj.has(name("DocMDP"))))
-   throw new Error("İmzalı veya imza alanı bulunan PDF düzenlenmez.");
+ const stack=doc.context.enumerateIndirectObjects().map(([,o])=>o), seen=new Set();
+ while(stack.length){
+  const obj=stack.pop();if(!obj||seen.has(obj))continue;seen.add(obj);
+  if(seen.size>500000)throw new Error("PDF nesne inceleme siniri asildi.");
+  if(obj instanceof PDFRawStream){stack.push(obj.dict);continue;}
+  if(obj instanceof PDFDict){
+   if(obj.get(name("Type"))?.toString()==="/Sig"||obj.get(name("FT"))?.toString()==="/Sig"||obj.has(name("ByteRange"))||obj.has(name("DocMDP")))
+    throw new Error("Imza veya imza alani bulunan PDF duzenlenmez.");
+   for(const [,v] of obj.entries())if(!(v instanceof PDFRef))stack.push(v);
+  }else if(obj instanceof PDFArray){for(let i=0;i<obj.size();i++){const v=obj.get(i);if(!(v instanceof PDFRef))stack.push(v);}}
  }
  if(doc.catalog.has(name("Perms")))throw new Error("Belge düzenleme izinleri doğrulanamadı.");
 }
@@ -13,14 +21,18 @@ function list(doc){
  const result=[];
  for(const [i,p] of doc.getPages().entries()){
   const a=p.node.Annots();
-  if(!a)continue;
-  for(let j=0;j<a.size();j++){
+  for(let j=0;a&&j<a.size();j++){
    const ref=a.get(j);
    const d=doc.context.lookup(ref);
    if(!(d instanceof PDFDict))throw new Error("Geçersiz açıklama nesnesi.");
    if(subtype(d)==="/Watermark"&&ref instanceof PDFRef&&!["Popup","Parent","IRT","StructParent"].some(k=>d.has(name(k)))){
-    result.push({page:i+1,index:j,ref:ref.toString()});
+    result.push({kind:"annotation",page:i+1,index:j,ref:ref.toString()});
    }
+  }
+  const contents=p.node.Contents();
+  if(contents instanceof PDFArray&&contents.size()>1){
+   const j=contents.size()-1,ref=contents.get(j);
+   if(ref instanceof PDFRef&&isIsolatedTextWatermark(doc.context.lookup(ref)))result.push({kind:"text-stream",page:i+1,index:j,ref:ref.toString()});
   }
  }
  return result;
@@ -37,7 +49,7 @@ function snapshot(doc){
   if(streams.some(s=>!(s instanceof PDFRawStream)))throw new Error("Sayfa akış yapısı doğrulanamadı.");
   const a=p.node.Annots();
   return {size:p.getSize(),rotation:p.getRotation().angle,media:p.getMediaBox(),crop:p.getCropBox(),
-   streams:streams.map(s=>s.getContents().slice()),annots:a?Array.from({length:a.size()},(_,i)=>a.get(i).toString()):[]};
+   streams:streams.map(s=>({bytes:s.getContents().slice(),dict:s.dict.toString()})),annots:a?Array.from({length:a.size()},(_,i)=>a.get(i).toString()):[]};
  });
 }
 function sameBytes(a,b){return a.length===b.length&&a.every((x,i)=>x===b[i]);}
@@ -45,16 +57,20 @@ export async function removeWatermarks(bytes,selected){
  const doc=await open(bytes);assertSafe(doc);
  const candidates=list(doc);
  if(!Array.isArray(selected)||!selected.length)throw new Error("Kaldırılacak filigran seçilmedi.");
- const key=x=>x.page+":"+x.index+":"+x.ref;
+ const key=x=>x.kind+":"+x.page+":"+x.index+":"+x.ref;
  const wanted=new Set(selected.map(key));
  const matches=candidates.filter(x=>wanted.has(key(x)));
  if(matches.length!==wanted.size)throw new Error("Filigran seçimleri belgeyle eşleşmiyor.");
  const before=snapshot(doc);
  for(const item of matches.sort((a,b)=>b.page-a.page||b.index-a.index)){
-  const annots=doc.getPage(item.page-1).node.Annots();
-  if(annots.get(item.index).toString()!==item.ref)throw new Error("Açıklama sırası değişti.");
-  annots.remove(item.index);
-  before[item.page-1].annots.splice(item.index,1);
+  const page=doc.getPage(item.page-1).node;
+  const annotation=item.kind==="annotation";
+  const original=annotation?page.Annots():page.Contents();
+  if(!(original instanceof PDFArray)||original.get(item.index).toString()!==item.ref)throw new Error("PDF nesne sirasi degisti.");
+  const copy=original.clone(doc.context);copy.remove(item.index);
+  page.set(name(annotation?"Annots":"Contents"),copy);
+  if(annotation)before[item.page-1].annots.splice(item.index,1);
+  else before[item.page-1].streams.splice(item.index,1);
  }
  const output=await doc.save({useObjectStreams:false,addDefaultPage:false,updateFieldAppearances:false});
  const check=await open(output);assertSafe(check);
@@ -63,7 +79,7 @@ export async function removeWatermarks(bytes,selected){
  for(let i=0;i<before.length;i++){
   const a=before[i],b=after[i];
   if(JSON.stringify([a.size,a.rotation,a.media,a.crop,a.annots])!==JSON.stringify([b.size,b.rotation,b.media,b.crop,b.annots])||
-    a.streams.length!==b.streams.length||a.streams.some((s,j)=>!sameBytes(s,b.streams[j])))
+    a.streams.length!==b.streams.length||a.streams.some((s,j)=>s.dict!==b.streams[j].dict||!sameBytes(s.bytes,b.streams[j].bytes)))
    throw new Error("Belge bütünlüğü doğrulanamadı; çıktı üretilmedi.");
  }
  return {bytes:output,removed:matches.length};

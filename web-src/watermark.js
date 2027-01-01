@@ -1,7 +1,7 @@
 import {inspectWatermarks,removeWatermarks} from "./watermark-removal.js";
 import {mount,element,setMessage,setProgress,openPdf,downloadFile,safeStem} from "./common.js";
-const app=mount({tool:"PDF-Watermark-Remover",title:"PDF Filigran Kaldırma — Önizleme",subtitle:"Adayları inceleyin ve desteklenen filigran açıklamalarını kaldırın.",description:"PDF içinde açıkça filigran olarak işaretlenen açıklamalar kaldırılabilir. Diğer metin adayları yalnızca raporlanır.",accept:".pdf",action:"Filigranları incele",features:["Dosya sunucuya gitmeden tarayıcıda analiz edilir.","PDF'deki tekrar eden büyük metin parçaları belirlenmeye çalışılır.","Adaylar, sayfalar ve tekrar sayısı raporlanır.","İsteğe bağlı CSV raporu indirilir; özgün belge değiştirilmez.","Açıkça Watermark türünde işaretlenen açıklamalar seçilerek yeni PDF oluşturulur."]});
-element("extra").innerHTML='<p class="note">Yalnızca düzenleme yetkiniz olan belgelerde kullanın. Bu ilk sürüm sayfa içeriğine gömülmüş metin, logo ve taranmış filigranları silmez. İmzalı belgeler düzenlenmez.</p><div id="watermarks"></div><label><input id="authorized" type="checkbox"> Belgeyi düzenleme yetkim var.</label><div class="actions"><button id="remove" type="button" class="secondary" disabled>Seçilen filigranları kaldır ve PDF indir</button><button id="csv" type="button" class="secondary" disabled>İnceleme raporunu indir (CSV)</button></div>';
+const app=mount({tool:"PDF-Watermark-Remover",title:"PDF Filigran Kaldırma — Önizleme",subtitle:"Adayları inceleyin ve desteklenen filigran açıklamalarını kaldırın.",description:"PDF içinde açıkça filigran olarak işaretlenen açıklamalar ve desteklenen bağımsız metin akışları kaldırılabilir. Diğer metin adayları yalnızca raporlanır.",accept:".pdf",action:"Filigranları incele",features:["Dosya sunucuya gitmeden tarayıcıda analiz edilir.","PDF'deki tekrar eden büyük metin parçaları belirlenmeye çalışılır.","Adaylar, sayfalar ve tekrar sayısı raporlanır.","İsteğe bağlı CSV raporu indirilir; özgün belge değiştirilmez.","Açık Watermark açıklamaları ve desteklenen bağımsız metin akışları seçilerek yeni PDF oluşturulur."]});
+element("extra").innerHTML='<p class="note">Yalnızca düzenleme yetkiniz olan belgelerde kullanın. Etiketsiz metin, logo ve taranmış filigranlar otomatik silinmez. İmzalı belgeler düzenlenmez. Çıktıda erişilmeyen eski nesneler kalabilir; bu işlem güvenli veri silme değildir.</p><div id="watermarks"></div><label><input id="authorized" type="checkbox"> Belgeyi düzenleme yetkim var.</label><div class="actions"><button id="remove" type="button" class="secondary" disabled>Seçilen filigranları kaldır ve PDF indir</button><button id="csv" type="button" class="secondary" disabled>İnceleme raporunu indir (CSV)</button></div>';
 let lines=[],removable=[],analyzedFile=null;
 const sync=()=>{element("remove").disabled=app.busy||!analyzedFile||app.file!==analyzedFile||!element("authorized").checked||!element("watermarks").querySelector("input:checked");};
 app.onReset=()=>{lines=[];removable=[];analyzedFile=null;element("watermarks").replaceChildren();element("report").textContent="";element("authorized").checked=false;element("csv").disabled=true;sync();};
@@ -9,8 +9,8 @@ element("authorized").addEventListener("change",sync);
 function showCandidates(items){
  const panel=element("watermarks");panel.replaceChildren();
  if(!items.length)return;
- const heading=document.createElement("p");heading.textContent=items.length+" açık filigran açıklaması bulundu. Kaldırılacakları seçin.";panel.append(heading);
- items.forEach((item,i)=>{const label=document.createElement("label");const input=document.createElement("input");input.type="checkbox";input.value=String(i);input.addEventListener("change",sync);label.append(input," Sayfa "+item.page+" · filigran "+(i+1));panel.append(label,document.createElement("br"));});
+ const heading=document.createElement("p");heading.textContent=items.length+" açık yapısal filigran bulundu. Kaldırılacakları seçin.";panel.append(heading);
+ items.forEach((item,i)=>{const label=document.createElement("label");const input=document.createElement("input");input.type="checkbox";input.value=String(i);input.addEventListener("change",sync);label.append(input," Sayfa "+item.page+" · "+(item.kind==="text-stream"?"Etiketli metin akışı":"Açıklama")+" "+(i+1));panel.append(label,document.createElement("br"));});
 }
 element("remove").addEventListener("click",async()=>{
  if(element("remove").disabled)return;
@@ -20,12 +20,13 @@ element("remove").addEventListener("click",async()=>{
  try{
   const result=await removeWatermarks(new Uint8Array(await file.arrayBuffer()),selected);
   downloadFile(new Blob([result.bytes],{type:"application/pdf"}),safeStem(file.name)+"-filigran-temizlendi.pdf");
-  setMessage(result.removed+" filigran açıklaması kaldırıldı. Kaynak sayfa akışları doğrulandı; sonucu görsel olarak kontrol edin.","ok");
+  setMessage(result.removed+" filigran kaldırıldı. Kalan sayfa akışları doğrulandı; sonucu görsel olarak kontrol edin.","ok");
  }catch(e){setMessage(e.message||String(e),"error");}
  finally{app.busy=false;app.primary.disabled=false;element("csv").disabled=!lines.length;sync();}
 });
-function escCSV(s){return '"'+String(s).replace(/"/g,'""')+'"';}
+function escCSV(s){s=String(s);if(/^[\s]*[=+\-@]/.test(s)||/^[\t\r\n]/.test(s))s="\x27"+s;return '"'+String(s).replace(/"/g,'""')+'"';}
 app.run=async file=>{
+ app.onReset();
  const pdf=await openPdf(file);
  try{
   if(pdf.numPages>100)throw new Error("Web sürümünde en fazla 100 PDF sayfası analiz edilir.");
@@ -57,7 +58,7 @@ app.run=async file=>{
    setMessage(lines.length+" metin tabanlı filigran adayı gösterildi. Bu bir tahmindir; PDF değiştirilmedi.","ok");
   }
   element("csv").disabled=lines.length===0;
-  try {removable=await inspectWatermarks(new Uint8Array(await file.arrayBuffer()));analyzedFile=file;showCandidates(removable);if(removable.length)setMessage(removable.length+" kaldırılabilir filigran açıklaması bulundu. Seçip onaylayın.","ok");}catch(e){removable=[];analyzedFile=null;report.textContent+="\nDüzenleme kapalı: "+(e.message||String(e));}
+  try {removable=await inspectWatermarks(new Uint8Array(await file.arrayBuffer()));analyzedFile=file;showCandidates(removable);if(removable.length)setMessage(removable.length+" kaldırılabilir yapısal filigran bulundu. Seçip onaylayın.","ok");}catch(e){removable=[];analyzedFile=null;report.textContent+="\nDüzenleme kapalı: "+(e.message||String(e));}
   queueMicrotask(()=>setTimeout(sync,0));
  }finally{await pdf.destroy().catch(()=>{});}
 };

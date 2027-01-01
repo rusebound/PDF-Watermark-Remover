@@ -24,7 +24,7 @@
 - **OCR:** Türkçe görsel/PDF sayfası tanıma ve alan seçimi; sonuç OCR kalite sınırlarına tabidir.
 - **PDF → Word:** Düzenlenebilir dijital metin ya da görsel sayfa modu. Aynı anda bütün grafiklerin birebir korunması ve kusursuz düzenlenebilirlik garanti değildir.
 - **PDF → Excel:** Temel hizalı dijital tablolar; en yaygın sütun dizilimindeki satırlar çıkartılır, düzensiz satırlar raporlanarak atlanabilir. Tarama ve karmaşık tablo için uygun değildir.
-- **Filigran Kaldırma:** Açık /Watermark türündeki uygun açıklamalar seçilerek yeni PDF oluşturulur. Sayfa içerik akışları, boyutlar ve kalan açıklama referansları karşılaştırılır. Sayfa içine gömülü filigranlar ve taranmış görüntüler kaldırılmaz. Çıktıda kullanılmayan PDF nesneleri kalabilir; bu işlem redaksiyon veya güvenli veri silme değildir. Şifreli ve tespit edilen imzalı belgeler reddedilir.
+- **Filigran Kaldırma:** Açık /Watermark türündeki uygun açıklamalar ve sayfanın sonundaki bağımsız, dengeli ve açıkça etiketlenmiş desteklenen metin akışları seçilerek yeni PDF oluşturulur. Sayfa içerik akışları, boyutlar ve kalan açıklama referansları karşılaştırılır. Etiketsiz, karışık veya desteklenmeyen sayfa içeriği ve taranmış görüntüler kaldırılmaz. Çıktıda kullanılmayan PDF nesneleri kalabilir; bu işlem redaksiyon veya güvenli veri silme değildir. Şifreli ve tespit edilen imzalı belgeler reddedilir.
 
 ## Üçüncü taraf
 
