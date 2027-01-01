@@ -80,3 +80,5 @@ PowerShell: `Get-FileHash '.\FILIGRAN.TEMIZLEME.zip' -Algorithm SHA256`
 **English (short summary):** Portable Windows PDF watermark inspection and removal utility. Use only on documents you are authorized to modify; perfect cleanup and content preservation are not guaranteed.
 
 Desteklenen, tekrarlanan gri ve saydam çapraz vektörel yazı çizimleri, aynı sayfa akışında bulunduklarında da seçici olarak ayrıştırılabilir. Bu dar kapsamlı yöntem metin ve görsel önizleme kontrolü gerektirir; bütün PDF yapıları desteklenmez.
+
+Açıkça filigran olarak işaretlenmiş, uygun katman kanıtı bulunan Form XObject çağrıları tek karma içerik akışının başından veya sonundan ayrı kullanıcı onayı, metin kontrolü ve önizleme ile ayrılabilir. Kenar damgaları ve açıklama/bağlantı içeren sayfalar bu yeni yöntemle değiştirilmez. Kullanılmayan kaynaklar dosyada kalabilir.

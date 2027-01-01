@@ -5,6 +5,7 @@ import {vectorEvidence} from "./vector-watermark.js";
 import {advancedEvidence} from "./advanced-text-watermark.js";
 import {mixedOutlineEvidence,rewriteMixedOutline} from "./mixed-outline-watermark.js";
 import {decode} from "./isolated-watermark.js";
+import {mixedFormEvidence,rewriteMixedForm} from "./mixed-form-watermark.js";
 const name=s=>PDFName.of(s);
 const subtype=d=>d?.get(name("Subtype"))?.toString();
 function assertSafe(doc){
@@ -24,7 +25,7 @@ function assertSafe(doc){
 }
 function list(doc,visual=null,advanced=null){
  let visualBudget=1000;
- const result=[],groups=new Map(),advancedGroups=new Map(),mixedGroups=new Map();
+ const result=[],groups=new Map(),advancedGroups=new Map(),mixedGroups=new Map(),forms=[];
  for(const [i,p] of doc.getPages().entries()){
   const a=p.node.Annots();
   for(let j=0;a&&j<a.size();j++){
@@ -51,6 +52,11 @@ function list(doc,visual=null,advanced=null){
    const ref=contents instanceof PDFArray?contents.get(0):p.node.get(name("Contents"));
    if(ref instanceof PDFRef){const e=mixedOutlineEvidence(p,doc.context.lookup(ref));if(e){const g=mixedGroups.get(e.fingerprint)||[];g.push({...e,kind:"mixed-outline",page:i+1,index:0,ref:ref.toString(),text:"Diagonal vector outlines",position:"background"});mixedGroups.set(e.fingerprint,g);}}
   }
+  if(advanced&&contents){
+   // A previous stream may leave inherited graphics state; only a single content stream is verified here.
+   const indices=contents instanceof PDFArray?(contents.size()===1?[0]:[]):[0];
+   for(const j of indices){const ref=contents instanceof PDFArray?contents.get(j):p.node.get(name("Contents"));if(ref instanceof PDFRef){const e=mixedFormEvidence(doc,p,doc.context.lookup(ref));if(e)forms.push({...e,kind:"mixed-form",page:i+1,index:j,ref:ref.toString()});}}
+  }
   if(advanced&&contents instanceof PDFArray&&contents.size()>1){
    for(const j of [0,contents.size()-1]){
     const ref=contents.get(j);if(!(ref instanceof PDFRef))continue;
@@ -76,6 +82,7 @@ function list(doc,visual=null,advanced=null){
    advanced.push(...g.filter(x=>!legacy.has(x.page+":"+x.index)).map(x=>({...x,repeats:pages.size})));
   }
   for(const g of mixedGroups.values()){const pages=new Set(g.map(x=>x.page));if(pages.size>=2&&pages.size>=Math.ceil(doc.getPageCount()*.8)&&pages.size===g.length)advanced.push(...g.filter(x=>!legacy.has(x.page+":"+x.index)).map(x=>({...x,repeats:pages.size})));}
+  advanced.push(...forms.filter(x=>!legacy.has(x.page+":"+x.index)).map(x=>({...x,repeats:forms.filter(y=>y.formRef===x.formRef).length})));
   const counts=new Map();for(const x of advanced)counts.set(x.page,(counts.get(x.page)||0)+1);
   for(let i=advanced.length-1;i>=0;i--)if(counts.get(advanced[i].page)!==1)advanced.splice(i,1);
  }
@@ -124,21 +131,21 @@ export async function removeWatermarks(bytes,selected,{confirmUntagged=false,con
  if(matches.length!==wanted.size)throw new Error("Filigran seçimleri belgeyle eşleşmiyor.");
  if(matches.some(x=>x.kind==="untagged-stream")&&!confirmUntagged)throw new Error("Etiketsiz aday icin ayri onay gerekli.");
  if(matches.some(x=>x.kind.startsWith("vector-"))&&!confirmVector)throw new Error("Vektorel aday icin ayri onay gerekli.");
- const advancedMatches=matches.filter(x=>x.kind==="advanced-stream"||x.kind==="mixed-outline");
+ const advancedMatches=matches.filter(x=>x.kind==="advanced-stream"||x.kind==="mixed-outline"||x.kind==="mixed-form");
  if(advancedMatches.length&&(!confirmAdvanced||typeof verifyAdvanced!=="function"||advancedMatches.length!==matches.length))throw new Error("Gelişmiş adaylar için ayrı doğrulama gerekir; diğer adaylarla birlikte seçmeyin.");
  const refs=new Set(matches.flatMap(x=>[x.formRef,x.layerRef]).filter(Boolean));
  const dependencies=dependencySnapshot(doc,refs);
  const before=snapshot(doc);
  for(const item of matches.sort((a,b)=>b.page-a.page||b.index-a.index)){
   const page=doc.getPage(item.page-1).node;
-  if(item.kind==="mixed-outline"){
-   const contents=page.Contents(),ref=contents instanceof PDFArray?contents.get(0):page.get(name("Contents"));
+  if(item.kind==="mixed-outline"||item.kind==="mixed-form"){
+   const contents=page.Contents(),ref=contents instanceof PDFArray?contents.get(item.index):page.get(name("Contents"));
    if(ref?.toString()!==item.ref)throw Error("Outline reference changed");
    const old=doc.context.lookup(ref);if(!(old instanceof PDFRawStream)||old.dict.keys().some(k=>!["/Length","/Filter"].includes(k.toString())))throw Error("Unsupported mixed stream dictionary");
-   const replacement=rewriteMixedOutline(old,item),stream=doc.context.flateStream(replacement),fresh=doc.context.register(stream);
-   if(contents instanceof PDFArray){const copy=contents.clone(doc.context);copy.set(0,fresh);page.set(name("Contents"),copy);}else page.set(name("Contents"),fresh);
+   const replacement=item.kind==="mixed-form"?rewriteMixedForm(old,item):rewriteMixedOutline(old,item),stream=doc.context.flateStream(replacement),fresh=doc.context.register(stream);
+   if(contents instanceof PDFArray){const copy=contents.clone(doc.context);copy.set(item.index,fresh);page.set(name("Contents"),copy);}else page.set(name("Contents"),fresh);
    stream.dict.set(name("Length"),doc.context.obj(stream.getContents().length));
-   before[item.page-1].streams[0]={bytes:stream.getContents().slice(),dict:stream.dict.toString()};continue;
+   before[item.page-1].streams[item.index]={bytes:stream.getContents().slice(),dict:stream.dict.toString()};continue;
   }
   const annotation=item.kind==="annotation";
   const original=annotation?page.Annots():page.Contents();

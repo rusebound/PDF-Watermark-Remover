@@ -33,3 +33,5 @@ PDF-LIB 1.17.1 (MIT), PDF.js / pdfjs-dist 5.4.624 (Apache-2.0), docx 9.10.0 (MIT
 **Kritik belge işleme:** Kurumsal bilgi güvenliği politikasının onayını almadan gizli kişisel/kurumsal belge işlemeyin.
 
 Desteklenen, tekrarlanan gri ve saydam çapraz vektörel yazı çizimleri, aynı sayfa akışında bulunduklarında da seçici olarak ayrıştırılabilir. Bu dar kapsamlı yöntem metin ve görsel önizleme kontrolü gerektirir; bütün PDF yapıları desteklenmez.
+
+Açıkça filigran olarak işaretlenmiş, uygun katman kanıtı bulunan Form XObject çağrıları tek karma içerik akışının başından veya sonundan ayrı kullanıcı onayı, metin kontrolü ve önizleme ile ayrılabilir. Kenar damgaları ve açıklama/bağlantı içeren sayfalar bu yeni yöntemle değiştirilmez. Kullanılmayan kaynaklar dosyada kalabilir.

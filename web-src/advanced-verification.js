@@ -41,6 +41,12 @@ function compare(before,after,c){
  for(const t of before){if(after[j]?.key===t.key)j++;else removed.push(t);}
  if(j!==after.length)fail();
  if(!c){if(removed.length)fail();return null;}
+ if(c.kind==="mixed-form"){
+  if(removed.length>100||removed.some(t=>after.some(a=>a.key===t.key)))fail();
+  const coords=c.bounds.flat(),xs=coords.map(p=>p[0]),ys=coords.map(p=>p[1]);
+  for(const t of removed){const q=quad(t);if(!q||q.some(([x,y])=>x<Math.min(...xs)-8||x>Math.max(...xs)+8||y<Math.min(...ys)-8||y>Math.max(...ys)+8))fail();}
+  return {page:c.page,text:removed.map(t=>t.str).join(" ")||"Tagged Form watermark",removedItems:removed.length,retainedItems:after.length,bounds:c.bounds};
+ }
  if(c.kind==="mixed-outline"){
   if(removed.length||before.length!==after.length)fail();
   const horizontal=after.filter(t=>Math.abs(angle(t.transform))<=5).map(quad).filter(Boolean);
