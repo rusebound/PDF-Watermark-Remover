@@ -19,7 +19,8 @@ function assertSafe(doc){
  }
  if(doc.catalog.has(name("Perms")))throw new Error("Belge düzenleme izinleri doğrulanamadı.");
 }
-function list(doc){
+function list(doc,visual=null){
+ let visualBudget=1000;
  const result=[],groups=new Map();
  for(const [i,p] of doc.getPages().entries()){
   const a=p.node.Annots();
@@ -33,22 +34,38 @@ function list(doc){
   }
   const contents=p.node.Contents();
   if(contents instanceof PDFArray&&contents.size()>1){
-   const j=contents.size()-1,ref=contents.get(j);
+   for(const j of [0,contents.size()-1]){
+   const ref=contents.get(j);
    if(ref instanceof PDFRef){
     const stream=doc.context.lookup(ref);
     if(isIsolatedTextWatermark(stream))result.push({kind:"text-stream",page:i+1,index:j,ref:ref.toString()});
     else {const v=vectorEvidence(doc,p,stream);if(v)result.push({...v,page:i+1,index:j,ref:ref.toString()});
-     else {const e=untaggedEvidence(p,stream);if(e){const g=groups.get(e.fingerprint)||[];g.push({kind:"untagged-stream",page:i+1,index:j,ref:ref.toString(),text:e.text,angle:e.angle,size:e.size,gray:e.gray,alpha:e.alpha});groups.set(e.fingerprint,g);}}}
+     else {const e=untaggedEvidence(p,stream);if(e){const g=groups.get(e.fingerprint)||[];g.push({kind:"untagged-stream",page:i+1,index:j,ref:ref.toString(),text:e.text,angle:e.angle,size:e.size,gray:e.gray,alpha:e.alpha,position:j===0?"background":"foreground"});groups.set(e.fingerprint,g);}}}
+   }
+   }
+  }
+  if(visual&&contents){
+   const count=contents instanceof PDFArray?contents.size():1;
+   for(let j=0;j<count&&visualBudget>0;j++,visualBudget--){
+    const stream=contents instanceof PDFArray?doc.context.lookup(contents.get(j)):contents;
+    const e=untaggedEvidence(p,stream,{visualOnly:true});
+    if(e)visual.push({page:i+1,index:j,text:e.text,angle:e.angle,size:e.size,gray:e.gray,alpha:e.alpha,apparentGray:e.apparentGray,position:count===1?"only":j===0?"background":j===count-1?"foreground":"middle"});
    }
   }
  }
- for(const g of groups.values())if(g.length>=2&&g.length>=Math.ceil(doc.getPageCount()*.8))result.push(...g.map(x=>({...x,repeats:g.length})));
+ for(const g of groups.values()){const pages=new Set(g.map(x=>x.page)).size;if(pages>=2&&pages>=Math.ceil(doc.getPageCount()*.8))result.push(...g.map(x=>({...x,repeats:pages})));}
+ if(visual)visual.truncated=visualBudget===0;
  return result.sort((a,b)=>a.page-b.page||a.index-b.index);
 }
 const open=bytes=>PDFDocument.load(bytes,{updateMetadata:false,throwOnInvalidObject:true});
 export async function inspectWatermarks(bytes){
  const doc=await open(bytes);assertSafe(doc);
  return list(doc);
+}
+export async function inspectWatermarkAnalysis(bytes){
+ const doc=await open(bytes);assertSafe(doc);
+ const visual=[];const removable=list(doc,visual);
+ return {removable,visual,truncated:!!visual.truncated};
 }
 function snapshot(doc){
  return doc.getPages().map(p=>{

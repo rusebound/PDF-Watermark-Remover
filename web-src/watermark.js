@@ -1,4 +1,4 @@
-import {inspectWatermarks,removeWatermarks} from "./watermark-removal.js";
+import {inspectWatermarkAnalysis,removeWatermarks} from "./watermark-removal.js";
 import {mount,element,setMessage,setProgress,openPdf,downloadFile,safeStem} from "./common.js";
 const app=mount({tool:"PDF-Watermark-Remover",title:"PDF Filigran Kaldırma — Önizleme",subtitle:"Adayları inceleyin ve desteklenen filigran açıklamalarını kaldırın.",description:"PDF içinde açıkça filigran olarak işaretlenen açıklamalar ve desteklenen bağımsız metin ve vektör akışları kaldırılabilir. Diğer metin adayları yalnızca raporlanır.",accept:".pdf",action:"Filigranları incele",features:["Dosya sunucuya gitmeden tarayıcıda analiz edilir.","PDF'deki tekrar eden büyük metin parçaları belirlenmeye çalışılır.","Adaylar, sayfalar ve tekrar sayısı raporlanır.","İsteğe bağlı CSV raporu indirilir; özgün belge değiştirilmez.","Açık Watermark açıklamaları ve desteklenen bağımsız metin ve vektör akışları seçilerek yeni PDF oluşturulur."]});
 element("extra").innerHTML='<p class="note">Yalnızca düzenleme yetkiniz olan belgelerde kullanın. Etiketsiz adaylar yalnızca güçlü yapısal kanıt ve ayrı onayla kaldırılır. Açık etiketli bağımsız vektörler ve uygun filigran katmanları ayrı onayla kaldırılabilir. Görsel ve taranmış filigranlar desteklenmez. İmzalı belgeler düzenlenmez. Çıktıda erişilmeyen eski nesneler kalabilir; bu işlem güvenli veri silme değildir.</p><div id="watermarks"></div><label><input id="authorized" type="checkbox"> Belgeyi düzenleme yetkim var.</label><div id="untagged-consent" hidden><label><input id="confirm-untagged" type="checkbox"> Etiketsiz adayları inceledim; asıl belge metni olmadıklarını onaylıyorum.</label></div><div id="vector-consent" hidden><label><input id="confirm-vector" type="checkbox"> Vektör adaylarını inceledim; asıl belge çizimi olmadıklarını onaylıyorum.</label></div><div class="actions"><button id="remove" type="button" class="secondary" disabled>Seçilen filigranları kaldır ve PDF indir</button><button id="csv" type="button" class="secondary" disabled>İnceleme raporunu indir (CSV)</button></div>';
@@ -14,7 +14,7 @@ function showCandidates(items){
  const panel=element("watermarks");panel.replaceChildren();
  if(!items.length)return;
  const heading=document.createElement("p");heading.textContent=items.length+" seçilebilir yapısal aday bulundu. Kaldırılacakları seçin.";panel.append(heading);
- items.forEach((item,i)=>{const label=document.createElement("label");const input=document.createElement("input");input.type="checkbox";input.value=String(i);input.addEventListener("change",sync);label.append(input," Sayfa "+item.page+" · "+(item.kind==="untagged-stream"?"Etiketsiz aday: "+item.text+" ("+item.angle+" derece, "+item.size+" punto, "+item.repeats+" sayfa)":item.kind.startsWith("vector-")?("Vektör adayı"+(item.layer?" - katman: "+item.layer:"")+(item.formRef?" - Form XObject":"")):item.kind==="text-stream"?"Etiketli metin akışı":"Açıklama")+" "+(i+1));panel.append(label,document.createElement("br"));});
+ items.forEach((item,i)=>{const label=document.createElement("label");const input=document.createElement("input");input.type="checkbox";input.value=String(i);input.addEventListener("change",sync);label.append(input," Sayfa "+item.page+" · "+(item.kind==="untagged-stream"?"Etiketsiz aday: "+item.text+" ("+item.angle+" derece, "+item.size+" punto, "+item.repeats+" sayfa, "+(item.position==="background"?"ilk akış":"son akış")+")":item.kind.startsWith("vector-")?("Vektör adayı"+(item.layer?" - katman: "+item.layer:"")+(item.formRef?" - Form XObject":"")):item.kind==="text-stream"?"Etiketli metin akışı":"Açıklama")+" "+(i+1));panel.append(label,document.createElement("br"));});
 }
 element("remove").addEventListener("click",async()=>{
  if(element("remove").disabled)return;
@@ -56,14 +56,18 @@ app.run=async file=>{
   lines=[...candidates.values()].filter(x=>x.pages.size>=threshold&&(x.angle||x.maxFont>27)).sort((a,b)=>b.pages.size-a.pages.size);
   const report=element("report");
   if(lines.length===0){
-   report.textContent="Güçlü filigran adayı bulunamadı. Bu durum PDF'nin filigransız olduğunu kanıtlamaz; taranmış görsel filigranlarını bu analiz algılamaz.";
-   setMessage("İnceleme tamamlandı. Güçlü aday bulunamadı; PDF değiştirilmedi.","ok");
+   report.textContent="Boyut/ açı temelli metin adayı bulunamadı. Bu durum PDF'nin filigransız olduğunu kanıtlamaz; taranmış görsel filigranlarını bu analiz algılamaz.";
+   setMessage("İnceleme tamamlandı. Boyut/ açı temelli aday bulunamadı; PDF değiştirilmedi.","ok");
   }else{
    report.textContent=lines.slice(0,60).map(x=>x.text+" · Sayfalar: "+[...x.pages].join(", ")+" · Tahmini yazı boyutu: "+x.maxFont.toFixed(0)).join("\n");
-   setMessage(lines.length+" metin tabanlı filigran adayı gösterildi. Bu bir tahmindir; PDF değiştirilmedi.","ok");
+   setMessage(lines.length+" boyut/ açı temelli metin adayı gösterildi. Renk ve saydamlık henüz bu listede doğrulanmamıştır; PDF değiştirilmedi.","ok");
   }
   element("csv").disabled=lines.length===0;
-  try {removable=await inspectWatermarks(new Uint8Array(await file.arrayBuffer()));analyzedFile=file;showCandidates(removable);if(removable.length)setMessage(removable.length+" kaldırılabilir yapısal filigran bulundu. Seçip onaylayın.","ok");}catch(e){removable=[];analyzedFile=null;report.textContent+="\nDüzenleme kapalı: "+(e.message||String(e));}
+  try {const analysis=await inspectWatermarkAnalysis(new Uint8Array(await file.arrayBuffer()));removable=analysis.removable;analyzedFile=file;showCandidates(removable);
+   const pos={background:"ilk akış (arka plan adayı)",foreground:"son akış (ön plan adayı)",middle:"ara akış",only:"tek akış"};
+   if(analysis.visual.length){report.textContent+="\n\nGri/saydam ve eğik metin adayları (silme kanıtı değildir):\n"+analysis.visual.slice(0,100).map(x=>x.text+" · Sayfa "+x.page+" · "+x.angle+"° · "+Math.round(x.alpha*100)+"% opaklık · "+pos[x.position]).join("\n");}
+   if(analysis.truncated)report.textContent+="\nGörsel ölçüt taraması 1000 akışla sınırlandırıldı.";
+   if(removable.length)setMessage(removable.length+" kaldırılabilir yapısal filigran bulundu. Seçip onaylayın.","ok");else if(analysis.visual.length)setMessage(analysis.visual.length+" gri/saydam eğik metin adayı bulundu; güvenli kaldırma kanıtı yok. PDF değiştirilmedi.","ok");}catch(e){removable=[];analyzedFile=null;report.textContent+="\nDüzenleme kapalı: "+(e.message||String(e));}
   queueMicrotask(()=>setTimeout(sync,0));
  }finally{await pdf.destroy().catch(()=>{});}
 };
