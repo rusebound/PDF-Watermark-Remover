@@ -55,7 +55,10 @@ export function mount({tool,title,subtitle,description,accept,action,features,li
     input,
     primary,
     setFile(file) {
+      if(app.busy)return;
       app.file = null; primary.disabled = true;
+      if(app.onReset)app.onReset();
+      selected.textContent='';
       if (!file) return;
       const ext = (file.name || "").toLowerCase();
       const isPDF = ext.endsWith(".pdf");
@@ -84,7 +87,7 @@ export function mount({tool,title,subtitle,description,accept,action,features,li
     setMessage("Dosya yerel olarak işleniyor...");
     try { await app.run(app.file); }
     catch(e) { setMessage((e && e.message) || "İşlem başarısız.", "error"); }
-    finally { primary.disabled = false; }
+    finally { app.busy=false;primary.disabled = !app.file; }
   });
   const source = element("source");
   source.href = "https://github.com/rusebound/" + tool;

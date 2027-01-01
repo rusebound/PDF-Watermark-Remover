@@ -24,10 +24,10 @@
 - **OCR:** Türkçe görsel/PDF sayfası tanıma ve alan seçimi; sonuç OCR kalite sınırlarına tabidir.
 - **PDF → Word:** Düzenlenebilir dijital metin ya da görsel sayfa modu. Aynı anda bütün grafiklerin birebir korunması ve kusursuz düzenlenebilirlik garanti değildir.
 - **PDF → Excel:** Temel hizalı dijital tablolar; en yaygın sütun dizilimindeki satırlar çıkartılır, düzensiz satırlar raporlanarak atlanabilir. Tarama ve karmaşık tablo için uygun değildir.
-- **Filigran İnceleme:** Yalnızca metin bazlı filigran aday raporu; **filigran kaldırma yoktur**. İnceleme PDF'yi değiştirmez.
+- **Filigran Kaldırma:** Açık /Watermark türündeki uygun açıklamalar seçilerek yeni PDF oluşturulur. Sayfa içerik akışları, boyutlar ve kalan açıklama referansları karşılaştırılır. Sayfa içine gömülü filigranlar ve taranmış görüntüler kaldırılmaz. Çıktıda kullanılmayan PDF nesneleri kalabilir; bu işlem redaksiyon veya güvenli veri silme değildir. Şifreli ve tespit edilen imzalı belgeler reddedilir.
 
 ## Üçüncü taraf
 
-PDF.js / pdfjs-dist 5.4.624 (Apache-2.0), docx 9.10.0 (MIT), fflate 0.8.3 (MIT). OCR projesinde ayrıca Tesseract.js, Tesseract Core ve Türkçe OCR modelini içeren yerel paket vardır; paketli üçüncü taraf lisansları ayrıca incelenmelidir. Bunların tamamı istemci tarafına gönderilen statik dosyalardır.
+PDF-LIB 1.17.1 (MIT), PDF.js / pdfjs-dist 5.4.624 (Apache-2.0), docx 9.10.0 (MIT), fflate 0.8.3 (MIT). OCR projesinde ayrıca Tesseract.js, Tesseract Core ve Türkçe OCR modelini içeren yerel paket vardır; paketli üçüncü taraf lisansları ayrıca incelenmelidir. Bunların tamamı istemci tarafına gönderilen statik dosyalardır.
 
 **Kritik belge işleme:** Kurumsal bilgi güvenliği politikasının onayını almadan gizli kişisel/kurumsal belge işlemeyin.
