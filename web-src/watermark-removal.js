@@ -99,9 +99,9 @@ export async function inspectWatermarks(bytes){
  const doc=await open(bytes);assertSafe(doc);
  return list(doc);
 }
-export async function inspectWatermarkAnalysis(bytes,{progress=()=>{},maxPages=Infinity}={}){
+export async function inspectWatermarkAnalysis(bytes,{progress=()=>{}}={}){
  const doc=await open(bytes);assertSafe(doc);
- if(doc.getPageCount()>maxPages)throw new Error("En fazla 1.000 PDF sayfası desteklenir.");
+
  const visual=[],advanced=[];const removable=list(doc,visual,advanced,progress);
  return {removable,visual,advanced,truncated:!!visual.truncated};
 }

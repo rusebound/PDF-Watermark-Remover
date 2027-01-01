@@ -79,7 +79,7 @@ function compare(before,after,c){
  return {page:c.page,text:removed.map(t=>t.str).join(" "),removedItems:removed.length,retainedItems:after.length,bounds};
 }
 export async function verifyAdvancedText(getDocument,beforeBytes,afterBytes,candidates,{signal,progress=()=>{},takeSource=false}={}){
- if(!candidates.length||candidates.length>1000)fail();
+ if(!candidates.length)fail();
  const a=new Map(candidates.map(x=>[x.page,x]));
  if(a.size!==candidates.length)fail();
  const docs=[];const tasks=[];const abort=()=>{for(const t of tasks)t.destroy().catch(()=>{});};
@@ -89,7 +89,7 @@ export async function verifyAdvancedText(getDocument,beforeBytes,afterBytes,cand
    signal?.throwIfAborted();const t=getDocument({data:i===0&&takeSource?bytes:Uint8Array.from(bytes),isEvalSupported:false,enableXfa:false,useSystemFonts:true,stopAtErrors:true});tasks.push(t);docs.push(await t.promise);
   }
   const [source,result]=docs;
-  if(source.numPages!==result.numPages||source.numPages>1000)fail();
+  if(source.numPages!==result.numPages)fail();
   const evidence=[],groups=new Map();
   for(let n=1;n<=source.numPages;n++){
    signal?.throwIfAborted();progress(n-1,source.numPages);const p=await source.getPage(n),q=await result.getPage(n);

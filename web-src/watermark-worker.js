@@ -8,7 +8,7 @@ self.onmessage=async({data:m})=>{
   const progress=(phase,n,total)=>self.postMessage({type:"progress",phase,n,total});
   let transferred=false;
   if(m.operation==="inspect"){
-   const value=await inspectWatermarkAnalysis(bytes,{progress,maxPages:1000});self.postMessage({type:"done",value});return;
+   const value=await inspectWatermarkAnalysis(bytes,{progress});self.postMessage({type:"done",value});return;
   }
   if(m.operation!=="remove")throw Error("Unknown operation");
   const result=await removeWatermarks(bytes,m.selected,{...m.options,progress,verifyAdvanced:(_source,output,candidates)=>new Promise((resolve,reject)=>{

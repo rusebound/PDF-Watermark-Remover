@@ -3,7 +3,7 @@ import {verifyAdvancedText} from "./advanced-verification.js";
 export function runCore(file,operation,{selected=[],options={},signal,progress=()=>{}}={}){
  return new Promise((resolve,reject)=>{
   if(signal?.aborted){reject(new DOMException("Cancelled","AbortError"));return;}
-  const worker=new Worker(new URL("./watermark.worker.js?v=8",import.meta.url),{type:"module"});
+  const worker=new Worker(new URL("./watermark.worker.js?v=12",import.meta.url),{type:"module"});
   let settled=false,output=null,checking=null;
   const finish=(error,value)=>{if(settled)return;settled=true;worker.terminate();signal?.removeEventListener("abort",cancel);if(error)reject(error);else resolve(value);};
   const cancel=()=>finish(new DOMException("Cancelled","AbortError"));

@@ -1,7 +1,7 @@
 import {runCore} from "./watermark-client.js";
 import {createAdvancedPreviewSession} from "./advanced-preview.js";
 import {mount,element,setMessage,setProgress,downloadFile,safeStem} from "./common.js";
-const app=mount({tool:"PDF-Watermark-Remover",title:"PDF Filigran Kaldırma",subtitle:"PDF seçin, filigranları tek düğmeyle kaldırın.",description:"Tespit, kaldırma ve doğrulama otomatik yapılır. Yeni PDF doğrudan indirilir.",accept:".pdf",maxBytes:104857600,limit:"100 MiB / 1.000 sayfa",action:"Filigranları kaldır",features:["Metin, vektörel yazı ve uygun Form filigranları.","Otomatik tespit ve kaldırma.","100 MiB ve 1.000 sayfaya kadar yerel işlem.","İptal edilebilir işlem; otomatik bütünlük kontrolü.","Asıl dosya korunur; yeni PDF indirilir."]});
+const app=mount({tool:"PDF-Watermark-Remover",title:"PDF Filigran Kaldırma",subtitle:"PDF seçin, filigranları tek düğmeyle kaldırın.",description:"Tespit, kaldırma ve doğrulama otomatik yapılır. Yeni PDF doğrudan indirilir.",accept:".pdf",maxBytes:209715200,limit:"200 MiB · Sayfa sınırı yok",action:"Filigranları kaldır",features:["Metin, vektörel yazı ve uygun Form filigranları.","Otomatik tespit ve kaldırma.","200 MiB dosya sınırı; sabit sayfa sınırı yok.","İptal edilebilir işlem; otomatik bütünlük kontrolü.","Asıl dosya korunur; yeni PDF indirilir."]});
 element("extra").innerHTML='<p class="note">Bu düğmeyi yalnızca düzenleme yetkiniz olan belgelerde kullanın. Desteklenmeyen yapılar korunur; sonucu kontrol edin.</p><button id="cancel-operation" type="button" class="secondary" hidden>İptal et</button>';
 let controller=null;
 const cancel=element("cancel-operation");

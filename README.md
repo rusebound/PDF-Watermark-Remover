@@ -15,7 +15,7 @@ Yayıncı: Demirhan Özdemir. PDF dosyalarını tarayıcıda, belge yükleme API
 - Desteklenen ön/arka plan, metin, vektörel yazı ve Form filigranları.
 - Bir sayfada birden fazla uygun filigran çağrısı.
 - Yerel Web Worker, iptal, ilerleme göstergesi ve toplu görsel doğrulama.
-- Web sürümünde en fazla 100 MiB ve 1.000 sayfa; cihaz ve PDF karmaşıklığına göre sonuç değişebilir.
+- Web sürümünde en fazla 200 MiB; sabit sayfa sınırı yok, cihaz ve PDF karmaşıklığına göre sonuç değişebilir.
 - Harici CDN, hesap, reklam veya belge yükleme servisi yok. Uygulama dosyaları GitHub Pages üzerinden yüklenir.
 
 ## Sınırlar
