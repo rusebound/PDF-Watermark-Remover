@@ -1,7 +1,7 @@
 <!-- TARAYICIDA_CEVRIMDISI_SURUM -->
 **[Kurulumsuz filigran aracını aç](https://rusebound.github.io/PDF-Watermark-Remover/)** — PDF'deki büyük, yatık veya tekrar eden metin tabanlı filigran adaylarını yerel olarak inceleyin ve CSV raporu alın.
 
-**Önemli:** Bu geliştirme dalındaki web sürümü açık /Watermark türündeki PDF açıklamalarını ve ayrı, açıkça etiketlenmiş desteklenen son metin akışlarını seçerek kaldırabilir. Belirli bağımsız, tekrarlanan etiketsiz metin adayları ayrı kullanıcı onayıyla kaldırılabilir. Karışık akışlar ve taranmış filigranlar kaldırılmaz. İmzalı belgeler düzenlenmez. Bu işlem güvenli veri silme veya redaksiyon değildir. Windows portable paketi ayrı bir önizlemedir. [Gizlilik ve teknik sınırlar](docs/GIZLILIK_VE_SINIRLAR.md) · [Web kaynak kodu](web-src/).
+**Önemli:** Bu geliştirme dalındaki web sürümü açık /Watermark türündeki PDF açıklamalarını ve ayrı, açıkça etiketlenmiş desteklenen son metin akışlarını seçerek kaldırabilir. Belirli bağımsız, tekrarlanan etiketsiz metin adayları ayrı kullanıcı onayıyla kaldırılabilir. Açık etiketli bağımsız vektör çizimleri, belirli Form XObject çağrıları ve uygun filigran katmanları ayrı onayla kaldırılabilir. Karışık akışlar, etiketsiz vektörler ve taranmış filigranlar kaldırılmaz. İmzalı belgeler düzenlenmez. Bu işlem güvenli veri silme veya redaksiyon değildir. Windows portable paketi ayrı bir önizlemedir. [Gizlilik ve teknik sınırlar](docs/GIZLILIK_VE_SINIRLAR.md) · [Web kaynak kodu](web-src/).
 <!-- /TARAYICIDA_CEVRIMDISI_SURUM -->
 
 # PDF Filigran Temizleme — FiligranTemizleyici V2

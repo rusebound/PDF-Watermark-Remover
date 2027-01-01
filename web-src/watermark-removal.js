@@ -1,6 +1,7 @@
 import { PDFDocument, PDFName, PDFDict, PDFArray, PDFRef, PDFRawStream } from "pdf-lib";
 import {isIsolatedTextWatermark} from "./isolated-watermark.js";
 import {untaggedEvidence} from "./untagged-watermark.js";
+import {vectorEvidence} from "./vector-watermark.js";
 const name=s=>PDFName.of(s);
 const subtype=d=>d?.get(name("Subtype"))?.toString();
 function assertSafe(doc){
@@ -36,7 +37,8 @@ function list(doc){
    if(ref instanceof PDFRef){
     const stream=doc.context.lookup(ref);
     if(isIsolatedTextWatermark(stream))result.push({kind:"text-stream",page:i+1,index:j,ref:ref.toString()});
-    else {const e=untaggedEvidence(p,stream);if(e){const g=groups.get(e.fingerprint)||[];g.push({kind:"untagged-stream",page:i+1,index:j,ref:ref.toString(),text:e.text,angle:e.angle,size:e.size,gray:e.gray,alpha:e.alpha});groups.set(e.fingerprint,g);}}
+    else {const v=vectorEvidence(doc,p,stream);if(v)result.push({...v,page:i+1,index:j,ref:ref.toString()});
+     else {const e=untaggedEvidence(p,stream);if(e){const g=groups.get(e.fingerprint)||[];g.push({kind:"untagged-stream",page:i+1,index:j,ref:ref.toString(),text:e.text,angle:e.angle,size:e.size,gray:e.gray,alpha:e.alpha});groups.set(e.fingerprint,g);}}}
    }
   }
  }
@@ -55,11 +57,22 @@ function snapshot(doc){
   if(streams.some(s=>!(s instanceof PDFRawStream)))throw new Error("Sayfa akış yapısı doğrulanamadı.");
   const a=p.node.Annots();
   return {size:p.getSize(),rotation:p.getRotation().angle,media:p.getMediaBox(),crop:p.getCropBox(),
-   streams:streams.map(s=>({bytes:s.getContents().slice(),dict:s.dict.toString()})),annots:a?Array.from({length:a.size()},(_,i)=>a.get(i).toString()):[]};
+   resources:p.node.Resources()?.toString()||"",streams:streams.map(s=>({bytes:s.getContents().slice(),dict:s.dict.toString()})),annots:a?Array.from({length:a.size()},(_,i)=>a.get(i).toString()):[]};
  });
 }
 function sameBytes(a,b){return a.length===b.length&&a.every((x,i)=>x===b[i]);}
-export async function removeWatermarks(bytes,selected,{confirmUntagged=false}={}){
+// Compare the actual selected resource objects, not only their reference numbers.
+function dependencySnapshot(doc,refs){
+ const result=new Map();
+ for(const [ref,obj] of doc.context.enumerateIndirectObjects())if(refs.has(ref.toString())){
+  if(obj instanceof PDFRawStream)result.set(ref.toString(),{dict:obj.dict.toString(),bytes:obj.getContents().slice()});
+  else if(obj instanceof PDFDict)result.set(ref.toString(),{dict:obj.toString(),bytes:new Uint8Array()});
+  else throw new Error("Vektorel kaynak yapisi dogrulanamadi.");
+ }
+ if(result.size!==refs.size)throw new Error("Vektorel kaynak referansi bulunamadi.");
+ return result;
+}
+export async function removeWatermarks(bytes,selected,{confirmUntagged=false,confirmVector=false}={}){
  const doc=await open(bytes);assertSafe(doc);
  const candidates=list(doc);
  if(!Array.isArray(selected)||!selected.length)throw new Error("Kaldırılacak filigran seçilmedi.");
@@ -68,6 +81,9 @@ export async function removeWatermarks(bytes,selected,{confirmUntagged=false}={}
  const matches=candidates.filter(x=>wanted.has(key(x)));
  if(matches.length!==wanted.size)throw new Error("Filigran seçimleri belgeyle eşleşmiyor.");
  if(matches.some(x=>x.kind==="untagged-stream")&&!confirmUntagged)throw new Error("Etiketsiz aday icin ayri onay gerekli.");
+ if(matches.some(x=>x.kind.startsWith("vector-"))&&!confirmVector)throw new Error("Vektorel aday icin ayri onay gerekli.");
+ const refs=new Set(matches.flatMap(x=>[x.formRef,x.layerRef]).filter(Boolean));
+ const dependencies=dependencySnapshot(doc,refs);
  const before=snapshot(doc);
  for(const item of matches.sort((a,b)=>b.page-a.page||b.index-a.index)){
   const page=doc.getPage(item.page-1).node;
@@ -79,13 +95,17 @@ export async function removeWatermarks(bytes,selected,{confirmUntagged=false}={}
   if(annotation)before[item.page-1].annots.splice(item.index,1);
   else before[item.page-1].streams.splice(item.index,1);
  }
+ const layers=doc.catalog.lookupMaybe(name("OCProperties"),PDFDict)?.toString();
  const output=await doc.save({useObjectStreams:false,addDefaultPage:false,updateFieldAppearances:false});
  const check=await open(output);assertSafe(check);
+ if(check.catalog.lookupMaybe(name("OCProperties"),PDFDict)?.toString()!==layers)throw new Error("Katman referansi degisti.");
+ const afterDependencies=dependencySnapshot(check,refs);
+ for(const [ref,obj] of dependencies){const a=afterDependencies.get(ref);if(!a||obj.dict!==a.dict||!sameBytes(obj.bytes,a.bytes))throw new Error("Paylasilan vektorel kaynak degisti.");}
  const after=snapshot(check);
  if(after.length!==before.length)throw new Error("Sayfa sayısı değişti.");
  for(let i=0;i<before.length;i++){
   const a=before[i],b=after[i];
-  if(JSON.stringify([a.size,a.rotation,a.media,a.crop,a.annots])!==JSON.stringify([b.size,b.rotation,b.media,b.crop,b.annots])||
+  if(JSON.stringify([a.size,a.rotation,a.media,a.crop,a.resources,a.annots])!==JSON.stringify([b.size,b.rotation,b.media,b.crop,b.resources,b.annots])||
     a.streams.length!==b.streams.length||a.streams.some((s,j)=>s.dict!==b.streams[j].dict||!sameBytes(s.bytes,b.streams[j].bytes)))
    throw new Error("Belge bütünlüğü doğrulanamadı; çıktı üretilmedi.");
  }
