@@ -31,3 +31,5 @@
 PDF-LIB 1.17.1 (MIT), PDF.js / pdfjs-dist 5.4.624 (Apache-2.0), docx 9.10.0 (MIT), fflate 0.8.3 (MIT). OCR projesinde ayrıca Tesseract.js, Tesseract Core ve Türkçe OCR modelini içeren yerel paket vardır; paketli üçüncü taraf lisansları ayrıca incelenmelidir. Bunların tamamı istemci tarafına gönderilen statik dosyalardır.
 
 **Kritik belge işleme:** Kurumsal bilgi güvenliği politikasının onayını almadan gizli kişisel/kurumsal belge işlemeyin.
+
+Desteklenen, tekrarlanan gri ve saydam çapraz vektörel yazı çizimleri, aynı sayfa akışında bulunduklarında da seçici olarak ayrıştırılabilir. Bu dar kapsamlı yöntem metin ve görsel önizleme kontrolü gerektirir; bütün PDF yapıları desteklenmez.

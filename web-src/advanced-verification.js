@@ -41,6 +41,12 @@ function compare(before,after,c){
  for(const t of before){if(after[j]?.key===t.key)j++;else removed.push(t);}
  if(j!==after.length)fail();
  if(!c){if(removed.length)fail();return null;}
+ if(c.kind==="mixed-outline"){
+  if(removed.length||before.length!==after.length)fail();
+  const horizontal=after.filter(t=>Math.abs(angle(t.transform))<=5).map(quad).filter(Boolean);
+  if(!c.bounds.some(q=>horizontal.some(h=>overlap(q,h))))fail();
+  return {page:c.page,text:"Vector outlines (no text removed)",removedItems:0,retainedItems:after.length,bounds:c.bounds};
+ }
  if(!removed.length||removed.length>100)fail();
  const retained=new Set(after.map(t=>t.key));
  if(removed.some(t=>retained.has(t.key)))fail(); // indistinguishable duplicate

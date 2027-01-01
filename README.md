@@ -78,3 +78,5 @@ PowerShell: `Get-FileHash '.\FILIGRAN.TEMIZLEME.zip' -Algorithm SHA256`
 **Yayıncı: DEMİRHAN ÖZDEMİR** · [GitHub profili](https://github.com/rusebound)
 
 **English (short summary):** Portable Windows PDF watermark inspection and removal utility. Use only on documents you are authorized to modify; perfect cleanup and content preservation are not guaranteed.
+
+Desteklenen, tekrarlanan gri ve saydam çapraz vektörel yazı çizimleri, aynı sayfa akışında bulunduklarında da seçici olarak ayrıştırılabilir. Bu dar kapsamlı yöntem metin ve görsel önizleme kontrolü gerektirir; bütün PDF yapıları desteklenmez.
