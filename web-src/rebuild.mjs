@@ -10,6 +10,7 @@ if(!entry)throw new Error("Beklenmeyen depo adı");
 const out=path.join(repo,"docs");
 await fs.mkdir(out,{recursive:true});
 await build({entryPoints:[path.join(here,entry)],bundle:true,minify:true,format:"esm",platform:"browser",target:["chrome116","edge116"],outfile:path.join(out,"app.js"),legalComments:"eof",define:{"process.env.NODE_ENV":'"production"'}});
+if(id==="PDF-Watermark-Remover")await build({entryPoints:[path.join(here,"watermark-worker.js")],bundle:true,minify:true,format:"esm",platform:"browser",target:["chrome116","edge116"],outfile:path.join(out,"watermark.worker.js"),legalComments:"eof"});
 await fs.copyFile(path.join(here,"app.css"),path.join(out,"style.css"));
 await fs.copyFile(path.join(here,"node_modules","pdfjs-dist","build","pdf.worker.min.mjs"),path.join(out,"pdf.worker.min.mjs"));
 if(id==="OCR-Chrome-Edge"){

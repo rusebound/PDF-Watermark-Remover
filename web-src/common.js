@@ -1,5 +1,5 @@
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
-GlobalWorkerOptions.workerSrc = new URL("./pdf.worker.min.mjs", import.meta.url).href;
+GlobalWorkerOptions.workerSrc = new URL("./pdf.worker.min.mjs?v=7", import.meta.url).href;
 
 export function element(id) { return document.getElementById(id); }
 export function setMessage(text, kind = "") {
@@ -25,16 +25,17 @@ export function downloadFile(blob, name) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 15000);
 }
-export async function openPdf(file) {
+export async function openPdf(file,{maxBytes=52_428_800,signal}={}) {
   if (!file || !(file.name || "").toLowerCase().endsWith(".pdf")) throw new Error("PDF dosyası seçin.");
-  if (file.size > 52_428_800) throw new Error("Tarayıcı sürümünde 50 MB dosya sınırı var.");
+  if (file.size > maxBytes) throw new Error("Tarayıcı sürümünde 50 MB dosya sınırı var.");
   const header = new Uint8Array(await file.slice(0, 8).arrayBuffer());
   if (String.fromCharCode(...header).slice(0, 5) !== "%PDF-") throw new Error("Bu dosyada PDF imzası bulunamadı.");
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  signal?.throwIfAborted();const bytes = new Uint8Array(await file.arrayBuffer());signal?.throwIfAborted();
   const task = getDocument({data: bytes, isEvalSupported:false, enableXfa:false, useSystemFonts:true});
-  return task.promise;
+  const abort=()=>task.destroy().catch(()=>{});signal?.addEventListener("abort",abort,{once:true});
+  try{return await task.promise;}catch(e){await task.destroy().catch(()=>{});throw e;}finally{signal?.removeEventListener("abort",abort);}
 }
-export function mount({tool,title,subtitle,description,accept,action,features,limit="50 MB"}) {
+export function mount({tool,title,subtitle,description,accept,action,features,limit="50 MB",maxBytes=52_428_800}) {
   document.title = title + " | Demirhan Özdemir";
   element("tool-title").textContent = title;
   element("hero-subtitle").textContent = subtitle;
@@ -66,7 +67,7 @@ export function mount({tool,title,subtitle,description,accept,action,features,li
       if ((!accept.includes(".pdf") && isPDF) || (!accept.includes("image") && isImage) || (!isPDF && !isImage)) {
         setMessage("Bu dosya türü desteklenmiyor.", "error"); return;
       }
-      if (file.size > 52_428_800) {setMessage("50 MB üzerindeki dosyalar bu sürümde desteklenmiyor.", "error");return;}
+      if (file.size > maxBytes) {setMessage((maxBytes/1048576)+" MB üzerindeki dosyalar bu sürümde desteklenmiyor.", "error");return;}
       app.file = file;
       selected.textContent = file.name + " · " + (file.size / 1_048_576).toFixed(1) + " MB";
       setMessage("Dosya yalnızca tarayıcı belleğinde seçildi.");
