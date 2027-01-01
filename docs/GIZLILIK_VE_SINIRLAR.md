@@ -4,7 +4,7 @@ PDF'ler dosya seçici aracılığıyla yerel olarak alınır. Yapısal analiz We
 
 GitHub Pages ilk açılış ve statik dosya isteklerinde IP ve tarayıcı meta verilerini görebilir. Kurumsal proxy, tarayıcı eklentileri, işletim sistemi veya güvenlik yazılımları ayrıca yerel etkinliği kaydedebilir. Sıfır bağlantı meta verisi, sıfır bellek kalıntısı veya bağımsız güvenlik sertifikasyonu iddiası yoktur.
 
-Web sürümü 100 MiB / 1.000 sayfa ile sınırlandırılmıştır. PDF'nin yapısı ve cihazın belleği performansı etkiler. Desteklenen açıklamalar, bağımsız metin/vektör akışları, tekrarlanan uygun vektörel yazılar ve uygun Form XObject çağrıları seçilerek kaldırılabilir. Gelişmiş adaylarda metin ve seçili sayfaların sınırlı çözünürlüklü görsel bölge karşılaştırması yapılır. Belirsiz yapılar reddedilir. Taranmış görüntüyle bütünleşmiş filigranlar desteklenmez. Şifreli veya tespit edilen imzalı belgeler düzenlenmez. Kullanılmayan kaynaklar çıktı PDF'sinde kalabilir; bu işlem redaksiyon değildir.
+Web sürümü 100 MiB / 1.000 sayfa ile sınırlandırılmıştır. PDF'nin yapısı ve cihazın belleği performansı etkiler. Desteklenen açıklamalar, bağımsız metin/vektör akışları, tekrarlanan uygun vektörel yazılar ve uygun Form XObject çağrıları otomatik kaldırılabilir. Gelişmiş adaylarda otomatik metin ve ilgili sayfaların sınırlı çözünürlüklü görsel bölge karşılaştırması yapılır. Belirsiz yapılar reddedilir. Taranmış görüntüyle bütünleşmiş filigranlar desteklenmez. Şifreli veya tespit edilen imzalı belgeler düzenlenmez. Kullanılmayan kaynaklar çıktı PDF'sinde kalabilir; bu işlem redaksiyon değildir.
 
 Yalnızca düzenleme yetkiniz olan dosyalarda kullanın. Sonucu kaynak belgeyle kontrol edin. Kurumunuzun bilgi güvenliği ilkelerine uyun.
 

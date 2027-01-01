@@ -1,5 +1,5 @@
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
-GlobalWorkerOptions.workerSrc = new URL("./pdf.worker.min.mjs?v=7", import.meta.url).href;
+GlobalWorkerOptions.workerSrc = new URL("./pdf.worker.min.mjs?v=8", import.meta.url).href;
 
 export function element(id) { return document.getElementById(id); }
 export function setMessage(text, kind = "") {

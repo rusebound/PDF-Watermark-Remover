@@ -2,14 +2,13 @@
 
 **[Ücretsiz ve kurulumsuz web aracını açın](https://rusebound.github.io/PDF-Watermark-Remover/)**
 
-Yayıncı: Demirhan Özdemir. PDF dosyalarını tarayıcıda, belge yükleme API'si olmadan inceleyin. Desteklenen metin, açıklama, vektör ve Form XObject filigranlarını seçip kaldırın. Asıl dosya değiştirilmez; ayrı bir PDF indirilir.
+Yayıncı: Demirhan Özdemir. PDF dosyalarını tarayıcıda, belge yükleme API'si olmadan inceleyin. Desteklenen metin, açıklama, vektör ve Form XObject filigranlarını otomatik kaldırın. Asıl dosya değiştirilmez; ayrı bir PDF indirilir.
 
 ## Kullanım
 
 1. Düzenleme yetkiniz olan PDF'yi seçin.
-2. Filigranları inceleyin, kaldırmak istediklerinizi seçin ve gerekli onayları verin.
-3. Gelişmiş adaylarda önce/sonra görsel doğrulamasını tamamlayın.
-4. Sonucu indirin ve orijinal belgeyle karşılaştırın.
+2. **Filigranları kaldır** düğmesine basın. Motor desteklenen adayları otomatik işler, gelişmiş adayları metin ve görsel olarak doğrular ve başarılı PDF’yi otomatik indirir.
+3. Çıktıyı orijinal belgeyle karşılaştırın.
 
 ## Özellikler
 
