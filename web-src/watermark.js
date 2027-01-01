@@ -1,34 +1,53 @@
 import {inspectWatermarkAnalysis,removeWatermarks} from "./watermark-removal.js";
+import {getDocument} from "pdfjs-dist";
+import {verifyAdvancedText} from "./advanced-verification.js";
+import {renderAdvancedPreview} from "./advanced-preview.js";
 import {mount,element,setMessage,setProgress,openPdf,downloadFile,safeStem} from "./common.js";
 const app=mount({tool:"PDF-Watermark-Remover",title:"PDF Filigran Kaldırma — Önizleme",subtitle:"Adayları inceleyin ve desteklenen filigran açıklamalarını kaldırın.",description:"PDF içinde açıkça filigran olarak işaretlenen açıklamalar ve desteklenen bağımsız metin ve vektör akışları kaldırılabilir. Diğer metin adayları yalnızca raporlanır.",accept:".pdf",action:"Filigranları incele",features:["Dosya sunucuya gitmeden tarayıcıda analiz edilir.","PDF'deki tekrar eden büyük metin parçaları belirlenmeye çalışılır.","Adaylar, sayfalar ve tekrar sayısı raporlanır.","İsteğe bağlı CSV raporu indirilir; özgün belge değiştirilmez.","Açık Watermark açıklamaları ve desteklenen bağımsız metin ve vektör akışları seçilerek yeni PDF oluşturulur."]});
-element("extra").innerHTML='<p class="note">Yalnızca düzenleme yetkiniz olan belgelerde kullanın. Etiketsiz adaylar yalnızca güçlü yapısal kanıt ve ayrı onayla kaldırılır. Açık etiketli bağımsız vektörler ve uygun filigran katmanları ayrı onayla kaldırılabilir. Görsel ve taranmış filigranlar desteklenmez. İmzalı belgeler düzenlenmez. Çıktıda erişilmeyen eski nesneler kalabilir; bu işlem güvenli veri silme değildir.</p><div id="watermarks"></div><label><input id="authorized" type="checkbox"> Belgeyi düzenleme yetkim var.</label><div id="untagged-consent" hidden><label><input id="confirm-untagged" type="checkbox"> Etiketsiz adayları inceledim; asıl belge metni olmadıklarını onaylıyorum.</label></div><div id="vector-consent" hidden><label><input id="confirm-vector" type="checkbox"> Vektör adaylarını inceledim; asıl belge çizimi olmadıklarını onaylıyorum.</label></div><div class="actions"><button id="remove" type="button" class="secondary" disabled>Seçilen filigranları kaldır ve PDF indir</button><button id="csv" type="button" class="secondary" disabled>İnceleme raporunu indir (CSV)</button></div>';
-let lines=[],removable=[],analyzedFile=null;
+element("extra").innerHTML='<p class="note">Yalnızca düzenleme yetkiniz olan belgelerde kullanın. Etiketsiz adaylar yalnızca güçlü yapısal kanıt ve ayrı onayla kaldırılır. Açık etiketli bağımsız vektörler ve uygun filigran katmanları ayrı onayla kaldırılabilir. Görsel ve taranmış filigranlar desteklenmez. İmzalı belgeler düzenlenmez. Çıktıda erişilmeyen eski nesneler kalabilir; bu işlem güvenli veri silme değildir.</p><div id="watermarks"></div><label><input id="authorized" type="checkbox"> Belgeyi düzenleme yetkim var.</label><div id="untagged-consent" hidden><label><input id="confirm-untagged" type="checkbox"> Etiketsiz adayları inceledim; asıl belge metni olmadıklarını onaylıyorum.</label></div><div id="vector-consent" hidden><label><input id="confirm-vector" type="checkbox"> Vektör adaylarını inceledim; asıl belge çizimi olmadıklarını onaylıyorum.</label></div><div id="advanced-consent" hidden><label><input id="confirm-advanced" type="checkbox"> Gelişmiş metin adaylarını inceledim ve deneme kaldırmasını onaylıyorum.</label><p>Asıl metin ve çakışma kontrolü başarısız olursa çıktı verilmez. Diğer aday türleriyle ayrı işlem yapın.</p></div><div id="advanced-preview" hidden><p id="advanced-evidence"></p><label>Önizleme sayfası <select id="advanced-page"></select></label><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><div>Önce<canvas id="advanced-before" style="width:100%;height:auto"></canvas></div><div>Sonra<canvas id="advanced-after" style="width:100%;height:auto"></canvas></div></div><button id="advanced-download" type="button" disabled>Önizlemeyi onayla ve PDF indir</button></div><div class="actions"><button id="remove" type="button" class="secondary" disabled>Seçilen filigranları kaldır ve PDF indir</button><button id="csv" type="button" class="secondary" disabled>İnceleme raporunu indir (CSV)</button></div>';
+let lines=[],removable=[],analyzedFile=null,pending=null;
+function clearPreview(){pending=null;element("advanced-preview").hidden=true;element("advanced-download").disabled=true;element("advanced-page").replaceChildren();for(const id of ["advanced-before","advanced-after"]){element(id).width=0;element(id).height=0;}}
 const chosen=()=>[...element("watermarks").querySelectorAll("input:checked")].map(x=>removable[Number(x.value)]);
-const sync=()=>{const selected=chosen(),needs=selected.some(x=>x.kind==="untagged-stream"),vector=selected.some(x=>x.kind.startsWith("vector-"));element("vector-consent").hidden=!vector;if(!vector)element("confirm-vector").checked=false;element("untagged-consent").hidden=!needs;if(!needs)element("confirm-untagged").checked=false;element("remove").disabled=app.busy||!analyzedFile||app.file!==analyzedFile||!element("authorized").checked||!selected.length||(needs&&!element("confirm-untagged").checked)||(vector&&!element("confirm-vector").checked);};
+const sync=()=>{for(const el of element("watermarks").querySelectorAll("input"))el.disabled=!!app.busy;for(const id of ["authorized","confirm-untagged","confirm-vector","confirm-advanced"])element(id).disabled=!!app.busy;const selected=chosen(),needs=selected.some(x=>x.kind==="untagged-stream"),vector=selected.some(x=>x.kind.startsWith("vector-")),advanced=selected.some(x=>x.kind==="advanced-stream");element("advanced-consent").hidden=!advanced;if(!advanced)element("confirm-advanced").checked=false;element("vector-consent").hidden=!vector;if(!vector)element("confirm-vector").checked=false;element("untagged-consent").hidden=!needs;if(!needs)element("confirm-untagged").checked=false;element("remove").disabled=app.busy||!analyzedFile||app.file!==analyzedFile||!element("authorized").checked||!selected.length||(needs&&!element("confirm-untagged").checked)||(vector&&!element("confirm-vector").checked)||(advanced&&(!element("confirm-advanced").checked||selected.some(x=>x.kind!=="advanced-stream")));};
 app.onIdle=sync;
-app.onReset=()=>{lines=[];removable=[];analyzedFile=null;element("watermarks").replaceChildren();element("report").textContent="";element("authorized").checked=false;element("csv").disabled=true;sync();};
+app.onReset=()=>{clearPreview();lines=[];removable=[];analyzedFile=null;element("watermarks").replaceChildren();element("report").textContent="";element("authorized").checked=false;element("csv").disabled=true;sync();};
 element("authorized").addEventListener("change",sync);
 element("confirm-untagged").addEventListener("change",sync);
 element("confirm-vector").addEventListener("change",sync);
+for(const id of ["authorized","confirm-advanced","confirm-untagged","confirm-vector"])element(id).addEventListener("change",()=>{clearPreview();sync();});
 function showCandidates(items){
  const panel=element("watermarks");panel.replaceChildren();
  if(!items.length)return;
  const heading=document.createElement("p");heading.textContent=items.length+" seçilebilir yapısal aday bulundu. Kaldırılacakları seçin.";panel.append(heading);
- items.forEach((item,i)=>{const label=document.createElement("label");const input=document.createElement("input");input.type="checkbox";input.value=String(i);input.addEventListener("change",sync);label.append(input," Sayfa "+item.page+" · "+(item.kind==="untagged-stream"?"Etiketsiz aday: "+item.text+" ("+item.angle+" derece, "+item.size+" punto, "+item.repeats+" sayfa, "+(item.position==="background"?"ilk akış":"son akış")+")":item.kind.startsWith("vector-")?("Vektör adayı"+(item.layer?" - katman: "+item.layer:"")+(item.formRef?" - Form XObject":"")):item.kind==="text-stream"?"Etiketli metin akışı":"Açıklama")+" "+(i+1));panel.append(label,document.createElement("br"));});
+ items.forEach((item,i)=>{const label=document.createElement("label");const input=document.createElement("input");input.type="checkbox";input.value=String(i);input.addEventListener("change",()=>{clearPreview();sync();});label.append(input," Sayfa "+item.page+" · "+(item.kind==="advanced-stream"?("Gelişmiş aday: "+item.text+" · "+Math.round(item.angle)+"° · "+item.parts+" parça · "+item.repeats+" sayfa"):item.kind==="untagged-stream"?"Etiketsiz aday: "+item.text+" ("+item.angle+" derece, "+item.size+" punto, "+item.repeats+" sayfa, "+(item.position==="background"?"ilk akış":"son akış")+")":item.kind.startsWith("vector-")?("Vektör adayı"+(item.layer?" - katman: "+item.layer:"")+(item.formRef?" - Form XObject":"")):item.kind==="text-stream"?"Etiketli metin akışı":"Açıklama")+" "+(i+1));panel.append(label,document.createElement("br"));});
 }
 element("remove").addEventListener("click",async()=>{
  if(element("remove").disabled)return;
  const file=analyzedFile;
  const selected=[...element("watermarks").querySelectorAll("input:checked")].map(x=>removable[Number(x.value)]);
- const confirmed=element("confirm-untagged").checked,confirmedVector=element("confirm-vector").checked;
+ const confirmed=element("confirm-untagged").checked,confirmedVector=element("confirm-vector").checked,confirmedAdvanced=element("confirm-advanced").checked;
+ clearPreview();
  app.busy=true;app.input.disabled=true;element("choose").disabled=true;app.primary.disabled=true;sync();element("csv").disabled=true;
  try{
-  const result=await removeWatermarks(new Uint8Array(await file.arrayBuffer()),selected,{confirmUntagged:confirmed,confirmVector:confirmedVector});
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  const result=await removeWatermarks(bytes,selected,{confirmUntagged:confirmed,confirmVector:confirmedVector,confirmAdvanced:confirmedAdvanced,verifyAdvanced:(a,b,c)=>verifyAdvancedText(getDocument,a,b,c)});
+  if(result.verification){pending={bytes,result,file,reviewed:new Set()};for(const e of result.verification.evidence){const op=document.createElement("option");op.value=String(e.page);op.textContent="Sayfa "+e.page;element("advanced-page").append(op);}element("advanced-preview").hidden=false;await showPreview();return;}
   downloadFile(new Blob([result.bytes],{type:"application/pdf"}),safeStem(file.name)+"-filigran-temizlendi.pdf");
   setMessage(result.removed+" filigran kaldırıldı. Kalan sayfa akışları doğrulandı; sonucu görsel olarak kontrol edin.","ok");
- }catch(e){setMessage(e.message||String(e),"error");}
+ }catch(e){clearPreview();setMessage(e.message||String(e),"error");}
  finally{app.busy=false;app.input.disabled=false;element("choose").disabled=false;app.primary.disabled=false;element("csv").disabled=!lines.length;sync();}
 });
+async function showPreview(){
+ const p=pending;if(!p)return;
+ const page=Number(element("advanced-page").value),e=p.result.verification.evidence.find(x=>x.page===page);
+ element("advanced-download").disabled=true;element("advanced-page").disabled=true;
+ try{const changed=await renderAdvancedPreview(p.bytes,p.result.bytes,page,[element("advanced-before"),element("advanced-after")],e.bounds);if(pending!==p)return;if(!changed)throw Error("Görünür piksel farkı yok; çıktı reddedildi.");
+ p.reviewed.add(page);element("advanced-evidence").textContent="Sayfa "+page+" · Kaldırılan metin: "+e.text+" · Korunan metin öğesi: "+e.retainedItems+" · Değişen piksel: "+changed+" · İncelenen sayfa "+p.reviewed.size+"/"+p.result.verification.evidence.length;
+ element("advanced-download").disabled=p.reviewed.size!==p.result.verification.evidence.length;setMessage("Önce/sonra görüntülerini inceleyin; tüm seçili sayfalar açıldıktan sonra indirmeyi onaylayın.","ok");
+ }catch(e){clearPreview();setMessage(e.message||String(e),"error");}finally{element("advanced-page").disabled=false;}
+}
+element("advanced-page").addEventListener("change",async()=>{if(!pending||app.busy)return;app.busy=true;app.input.disabled=true;element("choose").disabled=true;app.primary.disabled=true;sync();try{await showPreview();}finally{app.busy=false;app.input.disabled=false;element("choose").disabled=false;app.primary.disabled=false;sync();}});
+element("advanced-download").addEventListener("click",()=>{if(!pending||app.busy||pending.file!==app.file||element("advanced-download").disabled||!element("authorized").checked||!element("confirm-advanced").checked)return;downloadFile(new Blob([pending.result.bytes],{type:"application/pdf"}),safeStem(pending.file.name)+"-filigran-temizlendi.pdf");clearPreview();setMessage("Doğrulanan PDF indirildi.","ok");});
 function escCSV(s){s=String(s);if(/^[\s]*[=+\-@]/.test(s)||/^[\t\r\n]/.test(s))s="\x27"+s;return '"'+String(s).replace(/"/g,'""')+'"';}
 app.run=async file=>{
  app.onReset();
@@ -63,7 +82,7 @@ app.run=async file=>{
    setMessage(lines.length+" boyut/ açı temelli metin adayı gösterildi. Renk ve saydamlık henüz bu listede doğrulanmamıştır; PDF değiştirilmedi.","ok");
   }
   element("csv").disabled=lines.length===0;
-  try {const analysis=await inspectWatermarkAnalysis(new Uint8Array(await file.arrayBuffer()));removable=analysis.removable;analyzedFile=file;showCandidates(removable);
+  try {const analysis=await inspectWatermarkAnalysis(new Uint8Array(await file.arrayBuffer()));removable=analysis.removable.concat(analysis.advanced);analyzedFile=file;showCandidates(removable);
    const pos={background:"ilk akış (arka plan adayı)",foreground:"son akış (ön plan adayı)",middle:"ara akış",only:"tek akış"};
    if(analysis.visual.length){report.textContent+="\n\nGri/saydam ve eğik metin adayları (silme kanıtı değildir):\n"+analysis.visual.slice(0,100).map(x=>x.text+" · Sayfa "+x.page+" · "+x.angle+"° · "+Math.round(x.alpha*100)+"% opaklık · "+pos[x.position]).join("\n");}
    if(analysis.truncated)report.textContent+="\nGörsel ölçüt taraması 1000 akışla sınırlandırıldı.";

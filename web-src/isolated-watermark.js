@@ -15,7 +15,7 @@ export function decode(stream){
   for(const c of chunks){result.set(c,off);off+=c.length;}return result;
  }catch{return null;}
 }
-export function tokens(bytes){
+export function tokens(bytes,{arrays=false}={}){
  let text=new TextDecoder("latin1").decode(bytes),out=[],i=0;
  const ws=c=>c!==undefined&&/[ \t\r\n\f\0]/.test(c);
  const delim=c=>c===undefined||ws(c)||/[()[\]<>/%{}]/.test(c);
@@ -33,6 +33,7 @@ export function tokens(bytes){
    out.push({v:text.slice(i,end+1),t:"str"});i=end+1;continue;
   }
   if(c==="/"){let j=++i;while(!delim(text[i]))i++;const v=text.slice(j,i);if(!/^[A-Za-z0-9_.-]+$/.test(v))return null;out.push({v:"/"+v,t:"name"});continue;}
+  if(arrays&&(c==='['||c===']')){out.push({v:c,t:'delim'});i++;continue;}
   if(delim(c))return null;
   let j=i;while(!delim(text[i]))i++;let v=text.slice(j,i);
   const number=/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(v)&&Number.isFinite(Number(v));

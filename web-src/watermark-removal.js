@@ -2,6 +2,7 @@ import { PDFDocument, PDFName, PDFDict, PDFArray, PDFRef, PDFRawStream } from "p
 import {isIsolatedTextWatermark} from "./isolated-watermark.js";
 import {untaggedEvidence} from "./untagged-watermark.js";
 import {vectorEvidence} from "./vector-watermark.js";
+import {advancedEvidence} from "./advanced-text-watermark.js";
 const name=s=>PDFName.of(s);
 const subtype=d=>d?.get(name("Subtype"))?.toString();
 function assertSafe(doc){
@@ -19,9 +20,9 @@ function assertSafe(doc){
  }
  if(doc.catalog.has(name("Perms")))throw new Error("Belge düzenleme izinleri doğrulanamadı.");
 }
-function list(doc,visual=null){
+function list(doc,visual=null,advanced=null){
  let visualBudget=1000;
- const result=[],groups=new Map();
+ const result=[],groups=new Map(),advancedGroups=new Map();
  for(const [i,p] of doc.getPages().entries()){
   const a=p.node.Annots();
   for(let j=0;a&&j<a.size();j++){
@@ -44,6 +45,13 @@ function list(doc,visual=null){
    }
    }
   }
+  if(advanced&&contents instanceof PDFArray&&contents.size()>1){
+   for(const j of [0,contents.size()-1]){
+    const ref=contents.get(j);if(!(ref instanceof PDFRef))continue;
+    const e=advancedEvidence(p,doc.context.lookup(ref));if(!e)continue;
+    const g=advancedGroups.get(e.fingerprint)||[];g.push({...e,kind:"advanced-stream",page:i+1,index:j,ref:ref.toString(),position:j===0?"background":"foreground"});advancedGroups.set(e.fingerprint,g);
+   }
+  }
   if(visual&&contents){
    const count=contents instanceof PDFArray?contents.size():1;
    for(let j=0;j<count&&visualBudget>0;j++,visualBudget--){
@@ -54,6 +62,16 @@ function list(doc,visual=null){
   }
  }
  for(const g of groups.values()){const pages=new Set(g.map(x=>x.page)).size;if(pages>=2&&pages>=Math.ceil(doc.getPageCount()*.8))result.push(...g.map(x=>({...x,repeats:pages})));}
+ if(advanced){
+  const legacy=new Set(result.filter(x=>x.kind!=="annotation").map(x=>x.page+":"+x.index));
+  for(const g of advancedGroups.values()){
+   const pages=new Set(g.map(x=>x.page));if(pages.size<2||pages.size<Math.ceil(doc.getPageCount()*.8)||pages.size!==g.length)continue;
+   const first=g[0];if(g.some(x=>Math.abs(x.tx-first.tx)>first.width*.05||Math.abs(x.ty-first.ty)>first.height*.05))continue;
+   advanced.push(...g.filter(x=>!legacy.has(x.page+":"+x.index)).map(x=>({...x,repeats:pages.size})));
+  }
+  const counts=new Map();for(const x of advanced)counts.set(x.page,(counts.get(x.page)||0)+1);
+  for(let i=advanced.length-1;i>=0;i--)if(counts.get(advanced[i].page)!==1)advanced.splice(i,1);
+ }
  if(visual)visual.truncated=visualBudget===0;
  return result.sort((a,b)=>a.page-b.page||a.index-b.index);
 }
@@ -64,8 +82,8 @@ export async function inspectWatermarks(bytes){
 }
 export async function inspectWatermarkAnalysis(bytes){
  const doc=await open(bytes);assertSafe(doc);
- const visual=[];const removable=list(doc,visual);
- return {removable,visual,truncated:!!visual.truncated};
+ const visual=[],advanced=[];const removable=list(doc,visual,advanced);
+ return {removable,visual,advanced,truncated:!!visual.truncated};
 }
 function snapshot(doc){
  return doc.getPages().map(p=>{
@@ -89,9 +107,9 @@ function dependencySnapshot(doc,refs){
  if(result.size!==refs.size)throw new Error("Vektorel kaynak referansi bulunamadi.");
  return result;
 }
-export async function removeWatermarks(bytes,selected,{confirmUntagged=false,confirmVector=false}={}){
+export async function removeWatermarks(bytes,selected,{confirmUntagged=false,confirmVector=false,confirmAdvanced=false,verifyAdvanced=null}={}){
  const doc=await open(bytes);assertSafe(doc);
- const candidates=list(doc);
+ const advanced=[];const candidates=list(doc,null,confirmAdvanced?advanced:null).concat(advanced);
  if(!Array.isArray(selected)||!selected.length)throw new Error("Kaldırılacak filigran seçilmedi.");
  const key=x=>x.kind+":"+x.page+":"+x.index+":"+x.ref;
  const wanted=new Set(selected.map(key));
@@ -99,6 +117,8 @@ export async function removeWatermarks(bytes,selected,{confirmUntagged=false,con
  if(matches.length!==wanted.size)throw new Error("Filigran seçimleri belgeyle eşleşmiyor.");
  if(matches.some(x=>x.kind==="untagged-stream")&&!confirmUntagged)throw new Error("Etiketsiz aday icin ayri onay gerekli.");
  if(matches.some(x=>x.kind.startsWith("vector-"))&&!confirmVector)throw new Error("Vektorel aday icin ayri onay gerekli.");
+ const advancedMatches=matches.filter(x=>x.kind==="advanced-stream");
+ if(advancedMatches.length&&(!confirmAdvanced||typeof verifyAdvanced!=="function"||advancedMatches.length!==matches.length))throw new Error("Gelişmiş adaylar için ayrı doğrulama gerekir; diğer adaylarla birlikte seçmeyin.");
  const refs=new Set(matches.flatMap(x=>[x.formRef,x.layerRef]).filter(Boolean));
  const dependencies=dependencySnapshot(doc,refs);
  const before=snapshot(doc);
@@ -126,5 +146,7 @@ export async function removeWatermarks(bytes,selected,{confirmUntagged=false,con
     a.streams.length!==b.streams.length||a.streams.some((s,j)=>s.dict!==b.streams[j].dict||!sameBytes(s.bytes,b.streams[j].bytes)))
    throw new Error("Belge bütünlüğü doğrulanamadı; çıktı üretilmedi.");
  }
- return {bytes:output,removed:matches.length};
+ const verification=advancedMatches.length?await verifyAdvanced(bytes,output,advancedMatches):null;
+ if(advancedMatches.length&&verification?.verified!==true)throw new Error("Bağımsız metin ve örtüşme doğrulaması başarısız.");
+ return {bytes:output,removed:matches.length,verification};
 }
