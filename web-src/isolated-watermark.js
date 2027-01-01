@@ -2,7 +2,7 @@
 import { PDFName, PDFRawStream } from "pdf-lib";
 import { Unzlib } from "fflate";
 const N=PDFName.of, LIMIT=256*1024;
-function decode(stream){
+export function decode(stream){
  if(!(stream instanceof PDFRawStream))return null;
  const input=stream.getContents();if(input.length>LIMIT)return null;
  const filter=stream.dict.get(N("Filter"));if(!filter)return input;
@@ -15,7 +15,7 @@ function decode(stream){
   for(const c of chunks){result.set(c,off);off+=c.length;}return result;
  }catch{return null;}
 }
-function tokens(bytes){
+export function tokens(bytes){
  let text=new TextDecoder("latin1").decode(bytes),out=[],i=0;
  const ws=c=>c!==undefined&&/[ \t\r\n\f\0]/.test(c);
  const delim=c=>c===undefined||ws(c)||/[()[\]<>/%{}]/.test(c);

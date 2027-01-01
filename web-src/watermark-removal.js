@@ -1,5 +1,6 @@
 import { PDFDocument, PDFName, PDFDict, PDFArray, PDFRef, PDFRawStream } from "pdf-lib";
 import {isIsolatedTextWatermark} from "./isolated-watermark.js";
+import {untaggedEvidence} from "./untagged-watermark.js";
 const name=s=>PDFName.of(s);
 const subtype=d=>d?.get(name("Subtype"))?.toString();
 function assertSafe(doc){
@@ -18,7 +19,7 @@ function assertSafe(doc){
  if(doc.catalog.has(name("Perms")))throw new Error("Belge düzenleme izinleri doğrulanamadı.");
 }
 function list(doc){
- const result=[];
+ const result=[],groups=new Map();
  for(const [i,p] of doc.getPages().entries()){
   const a=p.node.Annots();
   for(let j=0;a&&j<a.size();j++){
@@ -32,10 +33,15 @@ function list(doc){
   const contents=p.node.Contents();
   if(contents instanceof PDFArray&&contents.size()>1){
    const j=contents.size()-1,ref=contents.get(j);
-   if(ref instanceof PDFRef&&isIsolatedTextWatermark(doc.context.lookup(ref)))result.push({kind:"text-stream",page:i+1,index:j,ref:ref.toString()});
+   if(ref instanceof PDFRef){
+    const stream=doc.context.lookup(ref);
+    if(isIsolatedTextWatermark(stream))result.push({kind:"text-stream",page:i+1,index:j,ref:ref.toString()});
+    else {const e=untaggedEvidence(p,stream);if(e){const g=groups.get(e.fingerprint)||[];g.push({kind:"untagged-stream",page:i+1,index:j,ref:ref.toString(),text:e.text,angle:e.angle,size:e.size,gray:e.gray,alpha:e.alpha});groups.set(e.fingerprint,g);}}
+   }
   }
  }
- return result;
+ for(const g of groups.values())if(g.length>=2&&g.length>=Math.ceil(doc.getPageCount()*.8))result.push(...g.map(x=>({...x,repeats:g.length})));
+ return result.sort((a,b)=>a.page-b.page||a.index-b.index);
 }
 const open=bytes=>PDFDocument.load(bytes,{updateMetadata:false,throwOnInvalidObject:true});
 export async function inspectWatermarks(bytes){
@@ -53,7 +59,7 @@ function snapshot(doc){
  });
 }
 function sameBytes(a,b){return a.length===b.length&&a.every((x,i)=>x===b[i]);}
-export async function removeWatermarks(bytes,selected){
+export async function removeWatermarks(bytes,selected,{confirmUntagged=false}={}){
  const doc=await open(bytes);assertSafe(doc);
  const candidates=list(doc);
  if(!Array.isArray(selected)||!selected.length)throw new Error("Kaldırılacak filigran seçilmedi.");
@@ -61,6 +67,7 @@ export async function removeWatermarks(bytes,selected){
  const wanted=new Set(selected.map(key));
  const matches=candidates.filter(x=>wanted.has(key(x)));
  if(matches.length!==wanted.size)throw new Error("Filigran seçimleri belgeyle eşleşmiyor.");
+ if(matches.some(x=>x.kind==="untagged-stream")&&!confirmUntagged)throw new Error("Etiketsiz aday icin ayri onay gerekli.");
  const before=snapshot(doc);
  for(const item of matches.sort((a,b)=>b.page-a.page||b.index-a.index)){
   const page=doc.getPage(item.page-1).node;

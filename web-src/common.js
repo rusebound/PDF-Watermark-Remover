@@ -82,12 +82,12 @@ export function mount({tool,title,subtitle,description,accept,action,features,li
   drop.addEventListener("dragleave", () => drop.classList.remove("dragging"));
   drop.addEventListener("drop", e => {e.preventDefault(); drop.classList.remove("dragging"); app.setFile(e.dataTransfer?.files?.[0]);});
   primary.addEventListener("click", async () => {
-    if (!app.file || !app.run) return;
-    primary.disabled = true;
+    if (!app.file || !app.run || app.busy) return;
+    app.busy=true;input.disabled=true;element("choose").disabled=true;primary.disabled = true;
     setMessage("Dosya yerel olarak işleniyor...");
     try { await app.run(app.file); }
     catch(e) { setMessage((e && e.message) || "İşlem başarısız.", "error"); }
-    finally { app.busy=false;primary.disabled = !app.file; }
+    finally { app.busy=false;input.disabled=false;element("choose").disabled=false;primary.disabled = !app.file;if(app.onIdle)app.onIdle(); }
   });
   const source = element("source");
   source.href = "https://github.com/rusebound/" + tool;
